@@ -1,0 +1,257 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deskmate</title>
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#14213d;--line:#cbd3e1;--acc:#2441d8}
+@media(prefers-color-scheme:dark){:root{--bg:#10172a;--card:#19223a;--ink:#e7ecf7;--line:#33405f;--acc:#8ea2ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}h1{margin:8px 0;font:700 30px Georgia,serif}
+input,textarea,select,button{width:100%;font:inherit;padding:11px;margin:4px 0;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button{background:var(--acc);color:var(--bg);border:0;font-weight:600;cursor:pointer}
+nav{display:flex;gap:4px}nav button{background:none;color:var(--ink);border-bottom:3px solid transparent;border-radius:0}nav button.on{border-color:var(--acc)}
+article{background:var(--card);border-left:3px solid var(--acc);padding:10px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#000000"><style>
+:root{--c:#3b5bff;--ink:#fff}
+body{color:var(--ink);min-height:100vh;background:radial-gradient(circle at 15% 15%,var(--c),transparent 55%),radial-gradient(circle at 85% 80%,color-mix(in srgb,var(--c),#ff5fd0),transparent 50%),#0b1020 fixed}
+body.light{--ink:#111;background:radial-gradient(circle at 20% 20%,#fff,transparent 60%),var(--c)}
+input,textarea,select,button,article,#login,aside,#out,#ring{background:#ffffff1c;color:var(--ink);border:1px solid #ffffff55;backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 1px #ffffff66,0 8px 30px #0003;border-radius:22px}
+option{color:#111}button{color:var(--ink);width:auto;margin:4px;padding:10px 16px}
+#login{padding:24px;margin:12vh auto;max-width:380px;text-align:center}#login button{width:100%;margin:4px 0}
+#app>#work{text-align:center;padding-top:8vh}#wave{width:100%;height:140px}#out{padding:16px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto}
+aside{position:fixed;top:0;bottom:0;left:0;width:86vw;overflow:auto;padding:14px;z-index:5;background:#10172ad9;--ink:#fff;color:#fff;border-radius:0 22px 22px 0}
+@media(min-width:800px){aside{width:360px}#app>#work{padding-top:12vh}#wave{height:200px}}
+#call{position:fixed;inset:0;z-index:9;background:#000;color:#fff;text-align:center}#call video{width:100%;height:100%;object-fit:contain}#mine{position:absolute;right:10px;bottom:10px;width:28%!important;height:auto!important}
+#bar{position:absolute;top:8px;left:0;right:0;z-index:2;--ink:#fff}
+</style></head><body><main><p id="msg" role="status"></p>
+<section id="login" hidden><h1>Deskmate</h1><p>Log in or sign up</p>
+<input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Password (6+ characters)">
+<button id="in">Log in</button><button id="up">Sign up</button></section>
+<section id="app" hidden>
+<button id="bell" aria-label="Notifications" style="position:fixed;top:12px;right:12px;z-index:4">🔔 <b id="count"></b></button>
+<div id="notes" hidden style="position:fixed;top:66px;right:10px;width:min(340px,92vw);max-height:70vh;overflow:auto;z-index:6;background:#10172af2;color:#fff;--ink:#fff;border-radius:22px;padding:10px"></div>
+<button id="menu" aria-label="Open side panel">☰</button>
+<div id="work"><h1 id="title">Deskmate</h1><canvas id="wave"></canvas><div id="out" hidden></div>
+<textarea id="q" rows="2" placeholder="Ask anything"></textarea>
+<select id="mode"><option value="chat">Ask</option><option value="email">Email</option><option value="research">Research</option></select>
+<button id="mic">🎙 Voice</button><button id="go">Send</button></div>
+<aside id="drawer" hidden><button id="shut">Close</button>
+<nav><button data-t="set">Settings</button><button data-t="remote">Control</button><button data-t="proj">Projects</button></nav>
+<div id="set" hidden>
+<input id="ai" placeholder="Assistant name"><input id="wake" placeholder="Wake word, e.g. hey mate">
+<label>Color <input id="color" type="color" value="#3b5bff"></label>
+<div id="swatch"></div><label><input id="light" type="checkbox" style="width:auto"> Light text background</label>
+<input id="name" placeholder="This device's name"><select id="kind"><option value="phone">📱 Phone</option><option value="laptop">💻 Laptop</option></select>
+<input id="adid" placeholder="This device's AnyDesk ID">
+<label><input id="auto" type="checkbox" style="width:auto"> Auto-answer calls here</label><br>
+<button id="perm">Allow camera and mic</button><button id="save">Save</button><button id="exp">Export data</button><label>Import data<input id="imp" type="file" accept=".json"></label><button id="out2">Log out</button></div>
+<div id="remote" hidden><div id="devs"></div><select id="dev"></select>
+<select id="act"><option value="ask">Run a request there</option><option value="open">Open a website</option><option value="say">Speak a message</option><option value="logout">Log out that device</option></select>
+<input id="val" placeholder="Request, address or message"><button id="send">Send command</button></div>
+<div id="proj" hidden><input id="tlabel" placeholder="Account name, e.g. main email"><input id="token" type="password" autocomplete="off" placeholder="Supabase access token (sbp_…)"><button id="addp">Add projects</button><div id="tlist"></div><button id="load">Check my projects</button><div id="plist"></div></div>
+<h3>History</h3><div id="list"></div></aside>
+<div id="call" hidden><video id="theirs" autoplay playsinline></video><video id="mine" autoplay muted playsinline></video>
+<div id="bar"><b id="who"></b><br><button id="cam">Camera</button><button id="mc">Mic</button><button id="flip">Switch</button><button id="end">End</button></div></div>
+</section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
+if(!window.CONFIG||!window.supabase) say('Upload config.js and check your connection, then reload.');
+const db=supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_KEY);
+let me=localStorage.did; if(!me) me=localStorage.did=crypto.randomUUID();
+let key='', started=false;
+const ok=r=>{if(r.error){say(r.error.message);throw r.error}return r.data};
+const creds=()=>({email:$('email').value.trim(),password:$('pass').value});
+$('in').onclick=async()=>ok(await db.auth.signInWithPassword(creds()));
+$('up').onclick=async()=>{ok(await db.auth.signUp({...creds(),options:{emailRedirectTo:location.href}}));say('Account created. Check your email if asked to confirm.')};
+
+async function logout(){await db.from('devices').delete().eq('id',me);await db.auth.signOut({scope:'local'});location.reload()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>{x.classList.toggle('on',x===b);$(x.dataset.t).hidden=x!==b})});
+
+async function ask(q,mode){
+  if(!key) return say('Add the Gemini key in config.js.');
+  const sys={chat:'You are a concise business assistant.',email:'Write a ready-to-send business email. First line: "Subject: ...". Then the body. Never invent facts; use [brackets] for missing details.',research:'Research this using web search. Give findings, then what they mean for a business. Flag uncertainty.'}[mode];
+  say('Working…');
+  try{
+    const body={systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:q}]}]};
+    if(mode==='research') body.tools=[{google_search:{}}];
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${CONFIG.MODEL}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error.message);
+    const c=j.candidates?.[0];
+    let text=c?.content?.parts?.map(p=>p.text||'').join('')||'No answer returned.';
+    const src=c?.groundingMetadata?.groundingChunks?.map(g=>g.web&&`${g.web.title}: ${g.web.uri}`).filter(Boolean);
+    if(src?.length) text+='\n\nSources\n'+src.join('\n');
+    ok(await db.from('items').insert({kind:mode,title:q,body:text}));
+    say(''); await history();
+  }catch(e){say(e.message)}
+}
+$('go').onclick=()=>{const q=$('q').value.trim();if(!q)return;if($('mode').value==='chat'&&/^(please\s+)?restart\b/i.test(q))return restartByName(q);ask(q,$('mode').value)};
+
+function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b}
+async function history(){
+  const rows=ok(await db.from('items').select().order('created_at',{ascending:false}).limit(30));
+  $('list').replaceChildren(...rows.map(x=>{
+    const a=document.createElement('article');a.textContent=x.title+'\n\n'+x.body;
+    if(x.kind==='email') a.append(button('Open in email app',()=>{
+      const m=x.body.match(/^\W*Subject:\s*(.*)/i);
+      location.href=`mailto:?subject=${encodeURIComponent(m?m[1]:'')}&body=${encodeURIComponent(x.body.replace(/^\W*Subject:.*\n+/i,''))}`}));
+    a.append(button('Delete',async()=>{ok(await db.from('items').delete().eq('id',x.id));history()}));
+    return a}));
+}
+async function devices(){
+  const rows=ok(await db.from('devices').select().order('seen',{ascending:false})), keep=$('dev').value;
+  const on=d=>Date.now()-new Date(d.seen)<90000, label=d=>d.name+(d.id===me?' (this one)':'');
+  $('devs').replaceChildren(...rows.map(d=>{const a=document.createElement('article');a.textContent=label(d)+'\n'+(on(d)?'Online':'Last seen '+new Date(d.seen).toLocaleString());return a}));
+  $('dev').replaceChildren(...rows.filter(on).map(d=>new Option(label(d),d.id)));
+  if(rows.some(d=>d.id===keep&&on(d))) $('dev').value=keep;
+}
+async function manage(body){
+  const {data,error}=await db.functions.invoke('manage',{body});
+  if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch{}say(m);throw error}
+  return data;
+}
+let known=[];
+function card(p){
+  const a=document.createElement('article');a.textContent=p.name+'\n'+(p.down?'Needs restart: ':'')+p.status;
+  a.append(button(p.paused?'Restore':'Restart',async()=>{
+    if(!confirm((p.paused?'Restore ':'Restart ')+p.name+'? It may be offline for a few minutes.'))return;
+    await manage({action:'restart',ref:p.ref});say('Started for '+p.name+'.')}));
+  return a;
+}
+async function projects(){
+  known=(await manage({action:'list'})).projects;
+  $('plist').replaceChildren(...known.map(card));
+  const bad=known.filter(p=>p.down).map(p=>p.name);
+  say(!known.length?'No projects found. Check the token and its permissions.':bad.length?bad.join(', ')+' need attention.':'All projects look fine.');
+  if(bad.length&&window.Notification&&Notification.permission==='granted'){try{new Notification('Deskmate',{body:bad.join(', ')+' need a restart'})}catch{}}
+}
+$('load').onclick=()=>{window.Notification&&Notification.requestPermission();say('Checking…');projects()};
+async function restartByName(q){
+  say('Finding the project…');await projects();
+  const hit=known.filter(p=>q.toLowerCase().includes(p.name.toLowerCase()));
+  document.querySelector('[data-t=proj]').click();
+  if(hit.length) $('plist').replaceChildren(...hit.map(card));
+  say(hit.length?'Tap the button to confirm.':'Choose the project to restart.');
+}
+const beat=async()=>{let battery=null;try{battery=Math.round((await navigator.getBattery()).level*100)}catch{}
+await db.from('devices').upsert({id:me,name:localStorage.dname||(/Mobi/.test(navigator.userAgent)?'Phone':'Computer'),seen:new Date().toISOString(),info:{battery,kind:localStorage.kind||(/Mobi/.test(navigator.userAgent)?'phone':'laptop'),adid:localStorage.adid||'',doing:!$('call').hidden?'On a call':document.hidden?'In the background':'Open on screen'}});devices()};
+async function settings(){key=(ok(await db.from('settings').select().maybeSingle())||{}).gemini_key||'';$('key').value=key}
+$('save').onclick=async()=>{localStorage.dname=$('name').value.trim();ok(await db.from('settings').upsert({gemini_key:$('key').value.trim()}));await settings();beat();say('Saved.')};
+$('send').onclick=async()=>{
+  if(!$('dev').value) return say('No open device found.');
+  ok(await db.from('commands').insert({target:$('dev').value,action:$('act').value,payload:$('val').value.trim()}));say('Command sent.')};
+
+async function run({new:c}){
+  if(c.target!==me) return;
+  await db.from('commands').update({done:true}).eq('id',c.id);
+  if(c.action==='logout') return logout();
+  if(c.action==='ask') return ask(c.payload,'chat');
+  if(c.action==='say'){say('Message: '+c.payload);speechSynthesis.speak(new SpeechSynthesisUtterance(c.payload))}
+  if(c.action==='open'){
+    const url=/^https?:\/\//i.test(c.payload)?c.payload:'https://'+c.payload;
+    say('Another device asks to open '+url);$('msg').append(button('Open it',()=>window.open(url,'_blank','noopener')))}
+}
+db.auth.onAuthStateChange((_,s)=>{
+  $('login').hidden=!!s;$('app').hidden=!s;
+  if(!s||started) return; started=true;
+  setTimeout(async()=>{
+    $('name').value=localStorage.dname||'';
+    await settings();await history();await beat();setInterval(beat,30000);
+    db.channel('sync')
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'commands'},run)
+      .on('postgres_changes',{event:'*',schema:'public',table:'items'},history)
+      .on('postgres_changes',{event:'*',schema:'public',table:'devices'},devices)
+      .subscribe();
+  });
+});
+</script><script>
+let prefs={ai:'Deskmate',wake:'hey mate',color:'#3b5bff',light:false}, devs=[];
+const online=d=>Date.now()-new Date(d.seen)<90000;
+function paint(){document.documentElement.style.setProperty('--c',prefs.color);document.body.classList.toggle('light',prefs.light);$('title').textContent=prefs.ai;for(const k of ['ai','wake','color'])$(k).value=prefs[k];$('light').checked=prefs.light}
+db.auth.getSession().then(({data})=>{$('login').hidden=!!data.session});
+$('menu').onclick=()=>$('drawer').hidden=false; $('shut').onclick=()=>$('drawer').hidden=true;
+$('out2').onclick=()=>logout();
+$('swatch').replaceChildren(...[['Blue','#3b5bff'],['Black','#000000'],['White','#dfe6f2'],['Green','#0f8a5f'],['Red','#c62f45'],['Purple','#7a3cf0'],['Orange','#e0701b'],['Pink','#d93d98']].map(([n,c])=>button(n,()=>{prefs.color=c;prefs.light=n==='White';paint()})));
+$('color').oninput=e=>{prefs.color=e.target.value;paint()};
+settings=async()=>{const r=ok(await db.from('settings').select().maybeSingle())||{};key=CONFIG.GEMINI_KEY;prefs={...prefs,...r.prefs};$('kind').value=localStorage.kind||(/Mobi/.test(navigator.userAgent)?'phone':'laptop');$('adid').value=localStorage.adid||'';$('auto').checked=localStorage.auto!=='0';paint()};
+$('save').onclick=async()=>{for(const [k,i] of [['dname','name'],['kind','kind'],['adid','adid']])localStorage[k]=$(i).value.trim();localStorage.auto=$('auto').checked?'1':'0';
+ prefs={ai:$('ai').value.trim()||'Deskmate',wake:$('wake').value.trim().toLowerCase(),color:$('color').value,light:$('light').checked};
+ ok(await db.from('settings').upsert({prefs}));await settings();beat();say('Saved.')};
+$('exp').onclick=async()=>{const items=ok(await db.from('items').select('kind,title,body,created_at'));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({prefs,items})]));a.download='deskmate-data.json';a.click()};
+$('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());ok(await db.from('items').insert(d.items.map(({kind,title,body,created_at})=>({kind,title,body,created_at}))));ok(await db.from('settings').upsert({prefs:d.prefs}));await settings();history();say('Imported.')}catch(x){say('Import failed: '+x.message)}};
+const speak=t=>speechSynthesis.speak(new SpeechSynthesisUtterance(t.slice(0,300)));
+function show(t,extraBtn){$('out').textContent=t;$('out').hidden=false;$('wave').hidden=true;if(extraBtn)$('out').append(extraBtn);$('out').append(button('Close',()=>{$('out').hidden=true;$('wave').hidden=false}))}
+devices=async()=>{devs=ok(await db.from('devices').select().order('seen',{ascending:false}));const keep=$('dev').value;
+ $('devs').replaceChildren(...devs.map(d=>{const i=d.info||{},a=document.createElement('article');a.textContent=(i.kind==='laptop'?'💻 ':'📱 ')+d.name+(d.id===me?' (this one)':'')+'\n'+(online(d)?'Online':'Offline')+(i.battery!=null?', battery '+i.battery+'%':'');
+  if(d.id!==me){if(i.adid)a.append(button('Control',()=>anydesk(d)),button('Copy ID',()=>navigator.clipboard.writeText(i.adid)));if(online(d))a.append(button('Call',()=>call(d)))}return a}));
+ $('dev').replaceChildren(...devs.filter(online).map(d=>new Option(d.name,d.id)));if(keep)$('dev').value=keep};
+function anydesk(d){const id=(d.info?.adid||'').replace(/\s/g,'');if(!id)return say('Add the AnyDesk ID in that device\'s Settings.');location.href='anydesk:'+id}
+const chat=ask;
+ask=async(q,mode)=>{const info=devs.map(d=>({name:d.name,online:online(d),lastSeen:d.seen,...d.info}));
+ show('Thinking…');const before=(await db.from('items').select('id').order('created_at',{ascending:false}).limit(1)).data?.[0]?.id;
+ await chat(mode==='chat'?q+'\n\n(Your name is '+prefs.ai+'. Device data, use only if asked: '+JSON.stringify(info)+')':q,mode);
+ const x=(await db.from('items').select().order('created_at',{ascending:false}).limit(1)).data?.[0];
+ if(!x||x.id===before)return show($('msg').textContent||'No answer.');
+ const title=q.slice(0,200);await db.from('items').update({title}).eq('id',x.id);history();show(x.body);speak(x.body)};
+async function weather(q){show('Getting the weather…');try{const place=q.match(/\bin ([a-z ]+)/i)?.[1];let la,lo,n='your location';
+ if(place){const g=(await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(place.trim()))).json()).results[0];la=g.latitude;lo=g.longitude;n=g.name}
+ else{const p=await new Promise((y,f)=>navigator.geolocation.getCurrentPosition(y,f));la=p.coords.latitude;lo=p.coords.longitude}
+ const w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`)).json();
+ const t=`${n}\n${w.current.temperature_2m}°C now\nHigh ${w.daily.temperature_2m_max[0]}°C, low ${w.daily.temperature_2m_min[0]}°C\nRain ${w.daily.precipitation_probability_max[0]}%\nHumidity ${w.current.relative_humidity_2m}%, wind ${w.current.wind_speed_10m} km/h\nWeather data: Open-Meteo`;show(t);speak(t.split('Weather data')[0])}catch{show('Could not get the weather. Allow location or name a city.')}}
+function route(q){q=q.trim();if(!q)return;const l=q.toLowerCase(),d=devs.filter(x=>x.id!==me&&l.includes(x.name.toLowerCase()))[0];
+ if(/^call\b/.test(l))return d&&online(d)?call(d):show('That device is not online.');
+ if(/^(control|connect to)\b/.test(l))return d?show('Open AnyDesk for '+d.name,button('Control',()=>anydesk(d))):show('Device not found.');
+ if(/^(please )?restart\b/.test(l)){$('drawer').hidden=false;return restartByName(q)}
+ if(/\bweather\b/.test(l))return weather(q);
+ ask(q,$('mode').value)}
+$('go').onclick=()=>{route($('q').value);$('q').value=''};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec,listening=false,armed=0;
+function listen(){if(!SR)return say('Voice is not supported in this browser.');if(listening)return;listening=true;rec=new SR();rec.continuous=true;
+ rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.trim(),i=t.toLowerCase().indexOf(prefs.wake);
+  if(speechSynthesis.speaking)return;
+  if(prefs.wake&&i>=0){const rest=t.slice(i+prefs.wake.length).replace(/^[, ]+/,'');if(rest)route(rest);else{armed=Date.now();say('Listening…')}}
+  else if(Date.now()-armed<8000){armed=0;route(t)}};
+ rec.onerror=e=>{if(e.error==='not-allowed')listening=false};
+ rec.onend=()=>{if(listening&&$('call').hidden)setTimeout(()=>{try{rec.start()}catch{}},500)};rec.start()}
+$('mic').onclick=()=>{listen();armed=Date.now();say('Listening…')};
+let pc,local,peer,face='user';
+const send=(to,action,data)=>db.from('commands').insert({target:to,action,payload:JSON.stringify({from:me,...data})}).then(ok);
+const media=()=>navigator.mediaDevices.getUserMedia({video:{facingMode:face},audio:true});
+$('perm').onclick=async()=>{try{(await media()).getTracks().forEach(t=>t.stop());say('Camera and mic allowed.')}catch{say('Permission was blocked. Allow it in Chrome site settings.')}};
+async function setup(to,on,label){peer=to;rec?.abort();local=await media();local.getTracks().forEach(t=>t.enabled=on);
+ pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});local.getTracks().forEach(t=>pc.addTrack(t,local));
+ pc.ontrack=e=>{$('theirs').srcObject=e.streams[0]};$('mine').srcObject=local;$('who').textContent=label;$('call').hidden=false}
+const gathered=()=>new Promise(r=>{if(pc.iceGatheringState==='complete')return r();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&r();setTimeout(r,3000)});
+async function call(d){$('drawer').hidden=true;await setup(d.id,false,'Calling '+d.name+'. Your camera and mic are off.');await pc.setLocalDescription(await pc.createOffer());await gathered();send(d.id,'offer',{sdp:pc.localDescription})}
+function hang(tell){if(tell&&peer)send(peer,'end',{});pc?.close();local?.getTracks().forEach(t=>t.stop());pc=peer=local=null;$('call').hidden=true;if(listening){try{rec.start()}catch{}}}
+$('end').onclick=()=>hang(true);
+$('cam').onclick=()=>local?.getVideoTracks().forEach(t=>{t.enabled=!t.enabled;say('Your camera is '+(t.enabled?'on':'off'))});
+$('mc').onclick=()=>local?.getAudioTracks().forEach(t=>{t.enabled=!t.enabled;say('Your mic is '+(t.enabled?'on':'off'))});
+$('flip').onclick=()=>peer&&send(peer,'flip',{});
+const oldRun=run;
+run=async p=>{const c=p.new;if(c.target!==me||!['offer','answer','end','flip'].includes(c.action))return oldRun(p);
+ await db.from('commands').update({done:true}).eq('id',c.id);const m=JSON.parse(c.payload),n=devs.find(d=>d.id===m.from)?.name||'Your device';
+ if(c.action==='offer'){db.from('notes').insert({body:'Incoming call from '+n}).then(()=>{});if(pc)return send(m.from,'end',{});if(localStorage.auto==='0'&&!confirm(n+' is calling. Answer?'))return send(m.from,'end',{});
+  try{if(window.Notification?.permission==='granted'){try{new Notification(n+' is calling')}catch{}}
+   await setup(m.from,true,n+' is connected. This camera and mic are live.');await pc.setRemoteDescription(m.sdp);await pc.setLocalDescription(await pc.createAnswer());await gathered();send(m.from,'answer',{sdp:pc.localDescription})}catch(e){say('Could not answer: '+e.message);send(m.from,'end',{});hang()}}
+ if(m.from!==peer)return;
+ if(c.action==='answer')await pc.setRemoteDescription(m.sdp);
+ if(c.action==='end')hang();
+ if(c.action==='flip'){face=face==='user'?'environment':'user';const old=local.getVideoTracks()[0];old.stop();const t=(await navigator.mediaDevices.getUserMedia({video:{facingMode:face}})).getVideoTracks()[0];await pc.getSenders().find(s=>s.track?.kind==='video').replaceTrack(t);local.removeTrack(old);local.addTrack(t);$('mine').srcObject=local}};
+let watching=false;
+async function notes(){const rows=(await db.from('notes').select().order('created_at',{ascending:false}).limit(30)).data||[];
+ if(!$('notes').hidden)localStorage.read=new Date().toISOString();
+ $('count').textContent=rows.filter(n=>new Date(n.created_at)>new Date(localStorage.read||0)).length||'';
+ $('notes').replaceChildren(...rows.map(n=>{const a=document.createElement('article');a.textContent=n.body+'\n'+new Date(n.created_at).toLocaleString();return a}));
+ if(!rows.length)$('notes').textContent='No notifications yet.';
+ else $('notes').append(button('Clear all',async()=>{ok(await db.from('notes').delete().lte('created_at',rows[0].created_at));notes()}))}
+async function accounts(){const rows=(await db.from('tokens').select('id,label').order('id')).data||[];
+ $('tlist').replaceChildren(...rows.map(r=>{const a=document.createElement('article');a.textContent=r.label||'Supabase account';a.append(button('Remove',async()=>{ok(await db.from('tokens').delete().eq('id',r.id));await accounts();projects()}));return a}))}
+$('addp').onclick=async()=>{const token=$('token').value.trim();if(!token.startsWith('sbp_'))return say('Paste an access token that starts with sbp_.');
+ ok(await db.from('tokens').insert({token,label:$('tlabel').value.trim()}));$('token').value=$('tlabel').value='';await accounts();say('Added. Finding projects…');projects()};
+document.querySelector('[data-t=proj]').addEventListener('click',accounts);
+$('bell').onclick=()=>{$('notes').hidden=!$('notes').hidden;notes()};
+db.auth.onAuthStateChange((_,s)=>{if(s){if(!watching){watching=true;setTimeout(()=>{notes();db.channel('notes').on('postgres_changes',{event:'INSERT',schema:'public',table:'notes'},notes).subscribe()})}document.querySelector('[data-t=proj]').hidden=s.user.email.toLowerCase()!==(CONFIG.OWNER_EMAIL||'').toLowerCase();window.Notification?.requestPermission();navigator.wakeLock?.request('screen').catch(()=>{});setTimeout(listen,2000)}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})});
+const cv=$('wave'),g=cv.getContext('2d');(function draw(t){const w=cv.width=cv.clientWidth,h=cv.height=cv.clientHeight;for(let k=0;k<3;k++){g.beginPath();for(let x=0;x<=w;x+=6)g.lineTo(x,h/2+Math.sin(x/45+t/500+k*2)*(h/3-k*12)*Math.sin(Math.PI*x/w));g.strokeStyle=['#fff','#ffffff99','#ffffff55'][k];g.lineWidth=3-k;g.stroke()}requestAnimationFrame(draw)})(0);
+</script></body></html>
