@@ -310,15 +310,22 @@ const cv=$('wave'),g=cv.getContext('2d');(function draw(t){const w=cv.width=cv.c
    });
  }
  $('reminder-toggle').addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden)render()});
- function notify(title,body){
-   if(!('Notification'in window))return;
-   if(Notification.permission==='granted'){try{new Notification(title,{body,tag:'deskmate-'+Date.now()})}catch{}}
+ async function notify(title,body){
+   // Native Android/Chrome notification.
+   if('Notification'in window){
+     let permission=Notification.permission;
+     if(permission==='default'){try{permission=await Notification.requestPermission()}catch{}}
+     if(permission==='granted'){try{new Notification(title,{body,tag:'deskmate-'+Date.now(),icon:'icon-192.png'})}catch{}}
+   }
+   // Also add it to Deskmate's own bell/notification panel.
+   try{await db.from('notes').insert({body:title+': '+body})}catch{}
+   try{if(typeof notes==='function')await notes()}catch{}
  }
  async function requestNotice(){if('Notification'in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch{}}}
  function addReminder(title,at){
    if(!title||!Number.isFinite(at)||at<=Date.now())return false;
    reminders.push({id:crypto.randomUUID(),title,at,notified:false});save();render();
-   requestNotice();say('Reminder added: '+title);return true;
+   requestNotice();say('Added to your reminders: '+title);return true;
  }
  function showTimer(){
    $('title').hidden=true;$('wave').hidden=true;$('timer-view').hidden=false;
@@ -369,7 +376,7 @@ const cv=$('wave'),g=cv.getContext('2d');(function draw(t){const w=cv.width=cv.c
  $('reminder-add').onclick=()=>{const title=$('reminder-title').value.trim(),at=new Date($('reminder-time').value).getTime();if(!title){$('reminder-title').focus();return}if(!addReminder(title,at)){say('Choose a future date and time.');return}$('reminder-title').value='';$('reminder-time').value=''};
  async function checkDue(){
    const now=Date.now(),due=reminders.filter(x=>!x.notified&&x.at<=now);
-   if(due.length){due.forEach(x=>{x.notified=true;notify('Deskmate reminder',x.title)});save();render()}
+   if(due.length){for(const item of due){item.notified=true;await notify('Reminder due',item.title||'Your reminder is due.')}save();render()}
  }
  render();checkDue();setInterval(checkDue,10000);
  try{const saved=JSON.parse(localStorage.getItem(TIMER)||'null');if(saved&&saved.end>Date.now()){timer=saved;showTimer();tick=setInterval(updateTimer,250);updateTimer()}else if(saved){localStorage.removeItem(TIMER);notify('Deskmate timer',"Time's up!");}}catch{}
