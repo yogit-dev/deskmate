@@ -42,7 +42,7 @@ aside{position:fixed;top:0;bottom:0;left:0;width:86vw;overflow:auto;padding:14px
 <button id="bell" aria-label="Notifications" style="position:fixed;top:12px;right:12px;z-index:4">🔔 <b id="count"></b></button>
 <div id="notes" hidden style="position:fixed;top:66px;right:10px;width:min(340px,92vw);max-height:70vh;overflow:auto;z-index:6;background:#10172af2;color:#fff;--ink:#fff;border-radius:22px;padding:10px"></div>
 <button id="menu" aria-label="Open side panel">☰</button>
-<div id="work"><h1 id="title">Deskmate</h1><canvas id="wave"></canvas><section id="timer-view" hidden><div id="timer-label">Timer</div><div id="timer-clock">00:00</div><button id="timer-stop" type="button">Stop timer</button></section><div id="out" hidden></div>
+<div id="work"><h1 id="title">Deskmate</h1><canvas id="wave"></canvas><section id="timer-view" hidden><div id="timer-label">Timer</div><div id="timer-clock" aria-label="Timer countdown"></div><button id="timer-stop" type="button">Stop timer</button></section><div id="out" hidden></div>
 <div id="composer-wrap"><textarea id="q" rows="2" placeholder="Ask anything"></textarea><select id="mode" aria-label="Choose assistant mode"><option value="chat">Ask</option><option value="email">Email</option><option value="research">Research</option></select></div>
 <div id="chat-tools"><button id="reminder-toggle" type="button">Reminders <span id="reminder-count"></span></button></div><section id="reminder-panel" hidden><div id="reminder-list"></div><div id="reminder-empty" hidden></div><input id="reminder-title" maxlength="180" placeholder="What should I remind you about?"><input id="reminder-time" type="datetime-local"><button id="reminder-add" type="button">Add reminder</button></section>
 <button id="mic">🎙 Voice</button><button id="go">Send</button></div>
@@ -211,11 +211,13 @@ async function weather(q){show('Getting the weather…');try{const place=q.match
  else{const p=await new Promise((y,f)=>navigator.geolocation.getCurrentPosition(y,f));la=p.coords.latitude;lo=p.coords.longitude}
  const w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`)).json();
  const t=`${n}\n${w.current.temperature_2m}°C now\nHigh ${w.daily.temperature_2m_max[0]}°C, low ${w.daily.temperature_2m_min[0]}°C\nRain ${w.daily.precipitation_probability_max[0]}%\nHumidity ${w.current.relative_humidity_2m}%, wind ${w.current.wind_speed_10m} km/h\nWeather data: Open-Meteo`;show(t);speak(t.split('Weather data')[0])}catch{show('Could not get the weather. Allow location or name a city.')}}
-function route(q){q=q.trim();if(!q)return;const l=q.toLowerCase(),d=devs.filter(x=>x.id!==me&&l.includes(x.name.toLowerCase()))[0];
- if(/^call\b/.test(l))return d&&online(d)?call(d):show('That device is not online.');
- if(/^(control|connect to)\b/.test(l))return d?show('Open AnyDesk for '+d.name,button('Control',()=>anydesk(d))):show('Device not found.');
- if(/^(please )?restart\b/.test(l)){$('drawer').hidden=false;return restartByName(q)}
- if(/\bweather\b/.test(l))return weather(q);
+function route(q){q=q.trim();if(!q)return;
+ if($('mode').value==='chat'&&window.DeskmateHandleCommand?.(q))return;
+ const l=q.toLowerCase(),d=devs.filter(x=>x.id!==me&&l.includes(x.name.toLowerCase()))[0];
+ if(/^call\\b/.test(l))return d&&online(d)?call(d):show('That device is not online.');
+ if(/^(control|connect to)\\b/.test(l))return d?show('Open AnyDesk for '+d.name,button('Control',()=>anydesk(d))):show('Device not found.');
+ if(/^(please )?restart\\b/.test(l)){$('drawer').hidden=false;return restartByName(q)}
+ if(/\\bweather\\b/.test(l))return weather(q);
  ask(q,$('mode').value)}
 $('go').onclick=()=>{route($('q').value);$('q').value=''};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec,listening=false,armed=0;
@@ -271,7 +273,10 @@ const cv=$('wave'),g=cv.getContext('2d');(function draw(t){const w=cv.width=cv.c
 <style>
 #timer-view{padding:26px 12px 30px;text-align:center;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #timer-label{font-size:18px;opacity:.85}
-#timer-clock{font-size:clamp(54px,16vw,88px);font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:2px}
+#timer-clock{display:flex;align-items:center;justify-content:center;gap:8px;font-size:clamp(54px,16vw,88px);font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:0}
+.flip-digit{position:relative;display:inline-flex;align-items:center;justify-content:center;width:.72em;height:1.12em;border-radius:10px;background:linear-gradient(#263047 0 49%,#101725 50% 100%);color:#fff;border:1px solid #ffffff55;box-shadow:0 8px 22px #0005;overflow:hidden;text-shadow:0 1px 2px #0008}
+.flip-digit:after{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid #0008}
+.flip-colon{font-size:.7em;color:var(--ink);opacity:.85;margin:0 1px}
 #timer-stop{width:auto;min-width:130px;margin-top:16px}
 #reminder-panel{display:grid;gap:8px}
 #reminder-panel[hidden]{display:none}
@@ -324,8 +329,9 @@ const cv=$('wave'),g=cv.getContext('2d');(function draw(t){const w=cv.width=cv.c
  function updateTimer(){
    if(!timer)return;
    const left=Math.max(0,timer.end-Date.now()),secs=Math.ceil(left/1000);
-   $('timer-clock').textContent=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
-   if(left<=0){clearInterval(tick);tick=null;timer=null;localStorage.removeItem(TIMER);$('timer-label').textContent="Time's up!";$('timer-clock').textContent='00:00';$('timer-stop').textContent='Dismiss';notify('Deskmate timer',"Time's up!");say("Timer finished.");}
+   const digits=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
+   $('timer-clock').replaceChildren(...[...digits].map(ch=>{const el=document.createElement('span');el.className=ch===':'?'flip-colon':'flip-digit';el.textContent=ch;return el}));
+   if(left<=0){clearInterval(tick);tick=null;timer=null;localStorage.removeItem(TIMER);$('timer-label').textContent="Time's up!";$('timer-clock').replaceChildren(...['0','0',':','0','0'].map(ch=>{const el=document.createElement('span');el.className=ch===':'?'flip-colon':'flip-digit';el.textContent=ch;return el}));$('timer-stop').textContent='Dismiss';notify('Deskmate timer',"Time's up!");say("Timer finished.");}
  }
  function startTimer(ms,label){
    if(!Number.isFinite(ms)||ms<=0||ms>7*24*60*60*1000){say('Please choose a timer between 1 second and 7 days.');return false}
