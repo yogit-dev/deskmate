@@ -33,7 +33,13 @@ window.CONFIG = {
       messages.push({ role, content });
     }
 
+    // Tell the model this device's date and time
+    const now = `Current date and time on the user's device: ${new Date().toString()}`;
+    if (system) messages[0].content += "\n" + now;
+    else messages.unshift({ role: "system", content: now });
+
     const request = { messages };
+    if (body.tools?.some(t => t.google_search)) request.search = true; // Research mode
     if (body.generationConfig?.responseMimeType === "application/json") request.response_format = { type: "json_object" };
 
     // Signed-in user's token, as saved by supabase-js
