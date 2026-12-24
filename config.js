@@ -1,11 +1,12 @@
 window.CONFIG = {
   SUPABASE_URL: "https://qhkclrbthlabmvgstmcw.supabase.co",
   SUPABASE_KEY: "sb_publishable_4ongW2HPsKDmr3YcKfP-kA_UNM9D6fg",   // anon/publishable key only, never service_role
+  GEMINI_KEY: "stored-in-supabase",  // placeholder, NOT a key. The real key stays in Supabase Secrets
   OWNER_EMAIL: "yogitmeenawat2@gmail.com",  // only this login sees Projects
-  MODEL: "openrouter/free"
+  MODEL: "gemini-flash-latest"
 };
 
-// Sends the app's Gemini requests to OpenRouter instead.
+// Sends the app's Gemini requests to your Supabase "ai" function.
 (() => {
   const realFetch = window.fetch.bind(window);
 
@@ -13,7 +14,7 @@ window.CONFIG = {
     if (p.text !== undefined) return { type: "text", text: p.text };
     const d = p.inlineData || p.inline_data;
     if (d) return { type: "image_url", image_url: { url: `data:${d.mimeType || d.mime_type};base64,${d.data}` } };
-    throw new Error("This request type is not supported by the OpenRouter adapter");
+    throw new Error("This request type is not supported by the adapter");
   });
 
   window.fetch = async (input, init = {}) => {
@@ -32,9 +33,8 @@ window.CONFIG = {
       messages.push({ role, content });
     }
 
-    const request = { model: window.CONFIG.MODEL, messages };
-    const gen = body.generationConfig || {};
-    if (gen.responseMimeType === "application/json") request.response_format = { type: "json_object" };
+    const request = { messages };
+    if (body.generationConfig?.responseMimeType === "application/json") request.response_format = { type: "json_object" };
 
     // Signed-in user's token, as saved by supabase-js
     const ref = new URL(window.CONFIG.SUPABASE_URL).hostname.split(".")[0];
