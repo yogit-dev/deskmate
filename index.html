@@ -21,6 +21,16 @@ aside{position:fixed;top:0;bottom:0;left:0;width:86vw;overflow:auto;padding:14px
 @media(min-width:800px){aside{width:360px}#app>#work{padding-top:12vh}#wave{height:200px}}
 #call{position:fixed;inset:0;z-index:9;background:#000;color:#fff;text-align:center}#call video{width:100%;height:100%;object-fit:contain}#mine{position:absolute;right:10px;bottom:10px;width:28%!important;height:auto!important}
 #bar{position:absolute;top:8px;left:0;right:0;z-index:2;--ink:#fff}
+
+#chat-tools{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:8px 0}
+#chat-tools select,#chat-tools button{width:auto;min-width:112px;margin:0}
+#reminder-panel{max-width:560px;margin:10px auto;padding:12px;text-align:left;border:1px solid #ffffff55;border-radius:18px;background:#10172ad9;backdrop-filter:blur(22px)}
+#reminder-panel input{width:100%}
+#reminder-list:empty{display:none}
+.reminder-row{display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #ffffff30}
+.reminder-row span{flex:1;overflow-wrap:anywhere}
+.reminder-row button{margin:0;padding:7px 10px}
+@media(max-width:420px){#chat-tools{justify-content:stretch}#chat-tools select,#chat-tools button{flex:1}}
 </style></head><body><main><p id="msg" role="status"></p>
 <section id="login" hidden><h1>Deskmate</h1><p>Log in or sign up</p>
 <input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Password (6+ characters)">
@@ -31,7 +41,7 @@ aside{position:fixed;top:0;bottom:0;left:0;width:86vw;overflow:auto;padding:14px
 <button id="menu" aria-label="Open side panel">☰</button>
 <div id="work"><h1 id="title">Deskmate</h1><canvas id="wave"></canvas><div id="out" hidden></div>
 <textarea id="q" rows="2" placeholder="Ask anything"></textarea>
-<select id="mode"><option value="chat">Ask</option><option value="email">Email</option><option value="research">Research</option></select>
+<div id="chat-tools"><select id="mode" aria-label="Choose assistant mode"><option value="chat">Ask</option><option value="email">Email</option><option value="research">Research</option></select><button id="reminder-toggle" type="button">Reminders <span id="reminder-count"></span></button></div><section id="reminder-panel" hidden><div id="reminder-list"></div><div id="reminder-empty" hidden></div><input id="reminder-title" maxlength="180" placeholder="What should I remind you about?"><input id="reminder-time" type="datetime-local"><button id="reminder-add" type="button">Add reminder</button></section>
 <button id="mic">🎙 Voice</button><button id="go">Send</button></div>
 <aside id="drawer" hidden><button id="shut">Close</button>
 <nav><button data-t="set">Settings</button><button data-t="remote">Control</button><button data-t="proj">Projects</button></nav>
@@ -254,4 +264,66 @@ $('bell').onclick=()=>{$('notes').hidden=!$('notes').hidden;notes()};
 db.auth.onAuthStateChange((_,s)=>{if(s){if(!watching){watching=true;setTimeout(()=>{notes();db.channel('notes').on('postgres_changes',{event:'INSERT',schema:'public',table:'notes'},notes).subscribe()})}document.querySelector('[data-t=proj]').hidden=s.user.email.toLowerCase()!==(CONFIG.OWNER_EMAIL||'').toLowerCase();window.Notification?.requestPermission();navigator.wakeLock?.request('screen').catch(()=>{});setTimeout(listen,2000)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})});
 const cv=$('wave'),g=cv.getContext('2d');(function draw(t){const w=cv.width=cv.clientWidth,h=cv.height=cv.clientHeight;for(let k=0;k<3;k++){g.beginPath();for(let x=0;x<=w;x+=6)g.lineTo(x,h/2+Math.sin(x/45+t/500+k*2)*(h/3-k*12)*Math.sin(Math.PI*x/w));g.strokeStyle=['#fff','#ffffff99','#ffffff55'][k];g.lineWidth=3-k;g.stroke()}requestAnimationFrame(draw)})(0);
+</script>
+<script>
+/* Local reminders: stored on this device; no Supabase table required. */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const STORE='deskmate.local.reminders.v1';
+ let reminders=[];
+ try{reminders=JSON.parse(localStorage.getItem(STORE)||'[]')}catch{reminders=[]}
+ if(!Array.isArray(reminders))reminders=[];
+ const save=()=>localStorage.setItem(STORE,JSON.stringify(reminders));
+ const panel=$('reminder-panel'), list=$('reminder-list'), empty=$('reminder-empty');
+ function render(){
+   if(!panel||!list)return;
+   list.replaceChildren();
+   $('reminder-count').textContent=reminders.length?'('+reminders.length+')':'';
+   empty.hidden=reminders.length!==0;
+   empty.textContent='';
+   reminders.sort((a,b)=>a.at-b.at).forEach(item=>{
+     const row=document.createElement('div');row.className='reminder-row';
+     const label=document.createElement('span');
+     const due=new Date(item.at);
+     label.textContent=item.title+' · '+(Number.isNaN(due.getTime())?'':due.toLocaleString());
+     const done=document.createElement('button');done.type='button';done.textContent='Done';
+     done.setAttribute('aria-label','Mark '+item.title+' as done');
+     done.onclick=()=>{reminders=reminders.filter(x=>x.id!==item.id);save();render()};
+     row.append(label,done);list.append(row);
+   });
+ }
+ $('reminder-toggle')?.addEventListener('click',()=>{
+   panel.hidden=!panel.hidden;
+   if(!panel.hidden)render();
+ });
+ $('reminder-add')?.addEventListener('click',async()=>{
+   const title=$('reminder-title').value.trim(), at=new Date($('reminder-time').value).getTime();
+   if(!title){$('reminder-title').focus();return}
+   if(!Number.isFinite(at)||at<=Date.now()){if(typeof say==='function')say('Choose a future date and time for the reminder.');return}
+   reminders.push({id:crypto.randomUUID(),title,at,notified:false});
+   save();$('reminder-title').value='';$('reminder-time').value='';render();
+   if(typeof say==='function')say('Reminder saved on this device.');
+   if('Notification' in window&&Notification.permission==='default'){
+     try{await Notification.requestPermission()}catch{}
+   }
+ });
+ async function checkDue(){
+   const now=Date.now(), due=reminders.filter(x=>!x.notified&&x.at<=now);
+   if(!due.length)return;
+   if('Notification' in window){
+     let permission=Notification.permission;
+     if(permission==='default'){try{permission=await Notification.requestPermission()}catch{}}
+     if(permission==='granted'){
+       for(const item of due){
+         try{new Notification('Deskmate reminder',{body:item.title,tag:'deskmate-'+item.id})}catch{}
+       }
+     }
+   }
+   due.forEach(x=>x.notified=true);save();render();
+ }
+ render();
+ checkDue();
+ setInterval(checkDue,15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDue()});
+})();
 </script></body></html>
