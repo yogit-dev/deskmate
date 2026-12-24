@@ -1,7 +1,6 @@
 window.CONFIG = {
   SUPABASE_URL: "https://qhkclrbthlabmvgstmcw.supabase.co",
   SUPABASE_KEY: "sb_publishable_4ongW2HPsKDmr3YcKfP-kA_UNM9D6fg",   // anon/publishable key only, never service_role
-  GEMINI_KEY: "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",  // OpenRouter key, secret: replace soon
   OWNER_EMAIL: "yogitmeenawat2@gmail.com",  // only this login sees Projects
   MODEL: "openrouter/free"
 };
@@ -37,9 +36,17 @@ window.CONFIG = {
     const gen = body.generationConfig || {};
     if (gen.responseMimeType === "application/json") request.response_format = { type: "json_object" };
 
-    const res = await realFetch("https://openrouter.ai/api/v1/chat/completions", {
+    // Signed-in user's token, as saved by supabase-js
+    const ref = new URL(window.CONFIG.SUPABASE_URL).hostname.split(".")[0];
+    const session = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`) || "null");
+
+    const res = await realFetch(`${window.CONFIG.SUPABASE_URL}/functions/v1/ai`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${window.CONFIG.GEMINI_KEY}` },
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": window.CONFIG.SUPABASE_KEY,
+        "Authorization": `Bearer ${session?.access_token || ""}`
+      },
       body: JSON.stringify(request),
       signal: init.signal
     });
