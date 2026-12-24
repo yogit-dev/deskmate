@@ -42,7 +42,7 @@ aside{position:fixed;top:0;bottom:0;left:0;width:86vw;overflow:auto;padding:14px
 <button id="bell" aria-label="Notifications" style="position:fixed;top:12px;right:12px;z-index:4">🔔 <b id="count"></b></button>
 <div id="notes" hidden style="position:fixed;top:66px;right:10px;width:min(340px,92vw);max-height:70vh;overflow:auto;z-index:6;background:#10172af2;color:#fff;--ink:#fff;border-radius:22px;padding:10px"></div>
 <button id="menu" aria-label="Open side panel">☰</button>
-<div id="work"><h1 id="title">Deskmate</h1><canvas id="wave"></canvas><div id="out" hidden></div>
+<div id="work"><h1 id="title">Deskmate</h1><canvas id="wave"></canvas><section id="timer-view" hidden><div id="timer-label">Timer</div><div id="timer-clock">00:00</div><button id="timer-stop" type="button">Stop timer</button></section><div id="out" hidden></div>
 <div id="composer-wrap"><textarea id="q" rows="2" placeholder="Ask anything"></textarea><select id="mode" aria-label="Choose assistant mode"><option value="chat">Ask</option><option value="email">Email</option><option value="research">Research</option></select></div>
 <div id="chat-tools"><button id="reminder-toggle" type="button">Reminders <span id="reminder-count"></span></button></div><section id="reminder-panel" hidden><div id="reminder-list"></div><div id="reminder-empty" hidden></div><input id="reminder-title" maxlength="180" placeholder="What should I remind you about?"><input id="reminder-time" type="datetime-local"><button id="reminder-add" type="button">Add reminder</button></section>
 <button id="mic">🎙 Voice</button><button id="go">Send</button></div>
@@ -98,7 +98,7 @@ async function ask(q,mode){
     say(''); await history();
   }catch(e){say(e.message)}
 }
-$('go').onclick=()=>{const q=$('q').value.trim();if(!q)return;if($('mode').value==='chat'&&/^(please\s+)?restart\b/i.test(q))return restartByName(q);ask(q,$('mode').value)};
+$('go').onclick=()=>{const q=$('q').value.trim();if(!q)return;if($('mode').value==='chat'&&window.DeskmateHandleCommand?.(q)){$('q').value='';return}if($('mode').value==='chat'&&/^(please\s+)?restart\b/i.test(q))return restartByName(q);ask(q,$('mode').value)};
 
 function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b}
 async function history(){
@@ -268,65 +268,105 @@ db.auth.onAuthStateChange((_,s)=>{if(s){if(!watching){watching=true;setTimeout((
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})});
 const cv=$('wave'),g=cv.getContext('2d');(function draw(t){const w=cv.width=cv.clientWidth,h=cv.height=cv.clientHeight;for(let k=0;k<3;k++){g.beginPath();for(let x=0;x<=w;x+=6)g.lineTo(x,h/2+Math.sin(x/45+t/500+k*2)*(h/3-k*12)*Math.sin(Math.PI*x/w));g.strokeStyle=['#fff','#ffffff99','#ffffff55'][k];g.lineWidth=3-k;g.stroke()}requestAnimationFrame(draw)})(0);
 </script>
+<style>
+#timer-view{padding:26px 12px 30px;text-align:center;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#timer-label{font-size:18px;opacity:.85}
+#timer-clock{font-size:clamp(54px,16vw,88px);font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:2px}
+#timer-stop{width:auto;min-width:130px;margin-top:16px}
+#reminder-panel{display:grid;gap:8px}
+#reminder-panel[hidden]{display:none}
+#reminder-empty{min-height:0}
+.reminder-row{display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #ffffff30}
+.reminder-row span{flex:1;overflow-wrap:anywhere}
+.reminder-row button{width:auto;margin:0;padding:7px 12px}
+</style>
 <script>
-/* Local reminders: stored on this device; no Supabase table required. */
 (()=>{
  const $=id=>document.getElementById(id);
- const STORE='deskmate.local.reminders.v1';
- let reminders=[];
+ const STORE='deskmate.local.reminders.v2', TIMER='deskmate.local.timer.v1';
+ let reminders=[],timer=null,tick=null;
  try{reminders=JSON.parse(localStorage.getItem(STORE)||'[]')}catch{reminders=[]}
  if(!Array.isArray(reminders))reminders=[];
+ // Migrate reminders from the earlier local-only version.
+ try{const old=JSON.parse(localStorage.getItem('deskmate.local.reminders.v1')||'[]');if(Array.isArray(old))old.forEach(x=>{if(x&&x.id&&!reminders.some(y=>y.id===x.id))reminders.push(x)});localStorage.setItem(STORE,JSON.stringify(reminders))}catch{}
  const save=()=>localStorage.setItem(STORE,JSON.stringify(reminders));
- const panel=$('reminder-panel'), list=$('reminder-list'), empty=$('reminder-empty');
+ const panel=$('reminder-panel'),list=$('reminder-list');
  function render(){
-   if(!panel||!list)return;
    list.replaceChildren();
    $('reminder-count').textContent=reminders.length?'('+reminders.length+')':'';
-   empty.hidden=reminders.length!==0;
-   empty.textContent='';
-   reminders.sort((a,b)=>a.at-b.at).forEach(item=>{
+   $('reminder-empty').hidden=reminders.length!==0;
+   reminders.slice().sort((a,b)=>a.at-b.at).forEach(item=>{
      const row=document.createElement('div');row.className='reminder-row';
-     const label=document.createElement('span');
-     const due=new Date(item.at);
-     label.textContent=item.title+' · '+(Number.isNaN(due.getTime())?'':due.toLocaleString());
+     const label=document.createElement('span'),due=new Date(item.at);
+     label.textContent=(item.title||'Reminder')+' · '+(Number.isNaN(due.getTime())?'':due.toLocaleString());
      const done=document.createElement('button');done.type='button';done.textContent='Done';
-     done.setAttribute('aria-label','Mark '+item.title+' as done');
      done.onclick=()=>{reminders=reminders.filter(x=>x.id!==item.id);save();render()};
      row.append(label,done);list.append(row);
    });
  }
- $('reminder-toggle')?.addEventListener('click',()=>{
-   panel.hidden=!panel.hidden;
-   if(!panel.hidden)render();
- });
- $('reminder-add')?.addEventListener('click',async()=>{
-   const title=$('reminder-title').value.trim(), at=new Date($('reminder-time').value).getTime();
-   if(!title){$('reminder-title').focus();return}
-   if(!Number.isFinite(at)||at<=Date.now()){if(typeof say==='function')say('Choose a future date and time for the reminder.');return}
-   reminders.push({id:crypto.randomUUID(),title,at,notified:false});
-   save();$('reminder-title').value='';$('reminder-time').value='';render();
-   if(typeof say==='function')say('Reminder saved on this device.');
-   if('Notification' in window&&Notification.permission==='default'){
-     try{await Notification.requestPermission()}catch{}
-   }
- });
- async function checkDue(){
-   const now=Date.now(), due=reminders.filter(x=>!x.notified&&x.at<=now);
-   if(!due.length)return;
-   if('Notification' in window){
-     let permission=Notification.permission;
-     if(permission==='default'){try{permission=await Notification.requestPermission()}catch{}}
-     if(permission==='granted'){
-       for(const item of due){
-         try{new Notification('Deskmate reminder',{body:item.title,tag:'deskmate-'+item.id})}catch{}
-       }
-     }
-   }
-   due.forEach(x=>x.notified=true);save();render();
+ $('reminder-toggle').addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden)render()});
+ function notify(title,body){
+   if(!('Notification'in window))return;
+   if(Notification.permission==='granted'){try{new Notification(title,{body,tag:'deskmate-'+Date.now()})}catch{}}
  }
- render();
- checkDue();
- setInterval(checkDue,15000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDue()});
+ async function requestNotice(){if('Notification'in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch{}}}
+ function addReminder(title,at){
+   if(!title||!Number.isFinite(at)||at<=Date.now())return false;
+   reminders.push({id:crypto.randomUUID(),title,at,notified:false});save();render();
+   requestNotice();say('Reminder added: '+title);return true;
+ }
+ function showTimer(){
+   $('title').hidden=true;$('wave').hidden=true;$('timer-view').hidden=false;
+   $('timer-label').textContent=timer?.label||'Timer';
+   updateTimer();
+ }
+ function restoreHeader(){$('timer-view').hidden=true;$('title').hidden=false;$('wave').hidden=false}
+ function updateTimer(){
+   if(!timer)return;
+   const left=Math.max(0,timer.end-Date.now()),secs=Math.ceil(left/1000);
+   $('timer-clock').textContent=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
+   if(left<=0){clearInterval(tick);tick=null;timer=null;localStorage.removeItem(TIMER);$('timer-label').textContent="Time's up!";$('timer-clock').textContent='00:00';$('timer-stop').textContent='Dismiss';notify('Deskmate timer',"Time's up!");say("Timer finished.");}
+ }
+ function startTimer(ms,label){
+   if(!Number.isFinite(ms)||ms<=0||ms>7*24*60*60*1000){say('Please choose a timer between 1 second and 7 days.');return false}
+   timer={end:Date.now()+ms,label:label||'Timer'};localStorage.setItem(TIMER,JSON.stringify(timer));
+   $('timer-stop').textContent='Stop timer';showTimer();if(tick)clearInterval(tick);tick=setInterval(updateTimer,250);requestNotice();say('Timer started.');return true;
+ }
+ $('timer-stop').onclick=()=>{if(timer){timer=null;localStorage.removeItem(TIMER);if(tick)clearInterval(tick);tick=null;restoreHeader();say('Timer stopped.')}else{restoreHeader();$('timer-stop').textContent='Stop timer'}};
+ function duration(text){
+   const m=text.match(/(\d+(?:\.\d+)?)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h)/i);
+   if(!m)return 0;const n=Number(m[1]),u=m[2].toLowerCase();
+   return n*(u.startsWith('h')?3600000:u.startsWith('m')?60000:1000);
+ }
+ function parseDue(text){
+   const d=duration(text);if(d)return Date.now()+d;
+   const now=new Date(), lower=text.toLowerCase();
+   let day=new Date(now);
+   if(lower.includes('tomorrow'))day.setDate(day.getDate()+1);
+   const tm=lower.match(/\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+   if(tm){let h=Number(tm[1])%12;if(tm[3].toLowerCase()==='pm')h+=12;day.setHours(h,Number(tm[2]||0),0,0);if(!lower.includes('tomorrow')&&day<=now)day.setDate(day.getDate()+1);return day.getTime()}
+   return 0;
+ }
+ window.DeskmateHandleCommand=(raw)=>{
+   const text=raw.trim(),lower=text.toLowerCase();
+   const tm=lower.match(/^(?:please\s+)?(?:set\s+(?:a\s+)?timer|start\s+(?:a\s+)?timer|timer)\s+(?:for\s+)?(.+)$/i);
+   if(tm){const ms=duration(tm[1]);if(!ms){say('Try: “set a timer for 5 minutes”.');return true}startTimer(ms,'Timer');return true}
+   const rm=lower.match(/^(?:please\s+)?(?:remind\s+me\s+to|reminder\s*:\s*|remind\s+me\s+about)\s+(.+)$/i);
+   if(rm){
+     let detail=rm[1],at=parseDue(detail);
+     if(!at){say('Tell me when, for example: “Remind me to study in 20 minutes” or “Remind me to call Mum tomorrow at 6pm”.');return true}
+     let title=detail.replace(/\s+(?:in\s+\d+(?:\.\d+)?\s*(?:seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h)|tomorrow(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm))?|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)).*$/i,'').trim();
+     addReminder(title||'Reminder',at);return true;
+   }
+   return false;
+ };
+ $('reminder-add').onclick=()=>{const title=$('reminder-title').value.trim(),at=new Date($('reminder-time').value).getTime();if(!title){$('reminder-title').focus();return}if(!addReminder(title,at)){say('Choose a future date and time.');return}$('reminder-title').value='';$('reminder-time').value=''};
+ async function checkDue(){
+   const now=Date.now(),due=reminders.filter(x=>!x.notified&&x.at<=now);
+   if(due.length){due.forEach(x=>{x.notified=true;notify('Deskmate reminder',x.title)});save();render()}
+ }
+ render();checkDue();setInterval(checkDue,10000);
+ try{const saved=JSON.parse(localStorage.getItem(TIMER)||'null');if(saved&&saved.end>Date.now()){timer=saved;showTimer();tick=setInterval(updateTimer,250);updateTimer()}else if(saved){localStorage.removeItem(TIMER);notify('Deskmate timer',"Time's up!");}}catch{}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkDue();updateTimer()}});
 })();
 </script></body></html>
