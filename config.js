@@ -1,7 +1,7 @@
 window.CONFIG = {
-  SUPABASE_URL: "https://YOUR-PROJECT.supabase.co",
-  SUPABASE_KEY: "YOUR-ANON-KEY",   // anon/publishable key only, never service_role
-  GEMINI_KEY: "YOUR-GEMINI-KEY",
-  OWNER_EMAIL: "you@example.com",  // only this login sees Projects
+  SUPABASE_URL: "https://qhkclrbthlabmvgstmcw.supabase.co",
+  SUPABASE_KEY: "Ysb_publishable_4ongW2HPsKDmr3YcKfP-kA_UNM9D6fg",   // anon/publishable key only, never service_role
+  GEMINI_KEY: "AQ.Ab8RN6JG1c_xuMK5KMFWa3lhh0nBZSdWtO0G9aegALddqEpH_Q",
+  OWNER_EMAIL: "yogitmeenawat2@gmail.com",  // only this login sees Projects
   MODEL: "gemini-flash-latest"
 };
